@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1a1a1a">
+    
+    <title>Gemini Visual Knowledge Tool</title>
+    <script>
+        // Ensure trailing slash for correct relative path resolution
+        if (!window.location.pathname.endsWith('/') && !window.location.pathname.endsWith('.html')) {
+            window.location.replace(window.location.pathname + '/' + window.location.search + window.location.hash);
+        }
+    </script>
+    
+    <!-- External Libraries -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://code.iconify.design/3/3.1.0/iconify.min.js"></script>
+   
+    <!-- Application Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- NEW: Centralized AI Helper -->
+    <script type="module">
+        async function loadAiHelper() {
+            const paths = ['/js/ai-helper.js', '/js-shared/ai-helper.js', '../js/ai-helper.js'];
+            for (const path of paths) {
+                try {
+                    const module = await import(path);
+                    window.aiHelper = module;
+                    console.log(`[AI Helper] Successfully loaded from: ${path}`);
+                    return;
+                } catch (e) {
+                    console.warn(`[AI Helper] Failed to load from ${path}, trying next...`);
+                }
+            }
+            console.error('[AI Helper] Could not load from any path!');
+        }
+        loadAiHelper();
+    </script>
+</head>
+<body>
+
+    <!-- Landing Page: Dashboard View -->
+    <div id="landing-page">
+        <!-- Compact Top Bar -->
+        <div style="width: 100%; max-width: 1200px; display: flex; justify-content: space-between; align-items: center; padding: 20px 0; margin-bottom: 20px;">
+            <div style="display: flex; align-items: center; gap: 16px;">
+                <div style="width: 48px; height: 48px; background: rgba(108, 92, 231, 0.1); border-radius: 14px; display: flex; align-items: center; justify-content: center; color: var(--accent-primary);">
+                    <span class="iconify" data-icon="solar:rocket-bold-duotone" data-width="28"></span>
+                </div>
+                <div>
+                    <h1 style="margin:0; font-size: 24px; font-weight: 900; letter-spacing: -0.02em;">Curiosity Coach</h1>
+                    <p style="margin:0; font-size: 13px; color: var(--text-secondary); font-weight: 600;">Research Dashboard</p>
+                </div>
+            </div>
+            <button id="landing-settings-btn" class="secondary-button" style="padding: 10px 16px; border-radius: 12px; font-size: 13px;">
+                <span class="iconify" data-icon="solar:settings-bold-duotone"></span> Settings
+            </button>
+        </div>
+
+        <div class="landing-content" style="grid-template-columns: 1.4fr 1fr; gap: 40px; align-items: start;">
+            <!-- Left Column: Actions & Learning -->
+            <div style="display: flex; flex-direction: column; gap: 32px;">
+                
+                <div class="landing-section">
+                    <h2 style="font-size: 18px; margin-bottom: 20px;"><span class="iconify" data-icon="solar:add-circle-bold-duotone" style="vertical-align: middle; margin-right: 8px;"></span>New Project</h2>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
+                        <button id="new-blank-map-btn" class="primary-button" style="padding: 16px;">Freeform Map</button>
+                        <button id="import-json-btn" class="secondary-button" style="padding: 16px;">Import File</button>
+                    </div>
+                    <div class="ai-group" style="margin-top: 0; padding-top: 24px; border-top: 1px solid var(--border-color);">
+                        <label style="font-weight: 800; font-size: 14px; margin-bottom: 12px; display: block;">Start a Guided Journey</label>
+                        <div style="display: flex; gap: 10px;">
+                            <input type="text" id="landing-ai-topic-input" class="ai-input" placeholder="Enter a topic to research..." style="flex-grow: 1;">
+                            <button id="landing-ai-generate-btn" class="primary-button" style="width: 52px; height: 52px; padding: 0; border-radius: 16px;"><span class="iconify" data-icon="solar:compass-bold-duotone" data-width="24"></span></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="landing-section">
+                    <h2 style="font-size: 18px; margin-bottom: 20px;"><span class="iconify" data-icon="solar:library-bold-duotone" style="vertical-align: middle; margin-right: 8px;"></span>Research Frameworks</h2>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px; margin-top: -10px;">Templates to jumpstart your scientific or literary inquiries.</p>
+                    <div id="template-library" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px;"></div>
+                </div>
+
+                <div class="landing-section">
+                    <h2 style="font-size: 18px; margin-bottom: 20px;"><span class="iconify" data-icon="solar:star-bold-duotone" style="vertical-align: middle; margin-right: 8px;"></span>Featured Exemplars</h2>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px; margin-top: -10px;">Explore fully developed models to see how the coach can help.</p>
+                    <div id="exemplar-library" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px;">
+                        <!-- Exemplars rendered via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Persistence -->
+            <div class="landing-section" style="position: sticky; top: 20px;">
+                <h2 style="font-size: 18px; margin-bottom: 20px;"><span class="iconify" data-icon="solar:planet-3-bold-duotone" style="vertical-align: middle; margin-right: 8px;"></span>Your Worlds</h2>
+                <ul id="map-list" style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px;"></ul>
+                <div id="no-maps-message" class="hidden" style="text-align: center; padding: 40px 20px;">
+                    <span class="iconify" data-icon="solar:cloud-plus-bold-duotone" data-width="48" style="color: var(--border-color); margin-bottom: 16px;"></span>
+                    <p style="color: var(--text-secondary); font-size: 14px;">No maps saved yet. Start your first journey!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-container" class="hidden">
+        <!-- Graph Container: Where the D3.js graph is rendered -->
+        <div id="graph-container">
+            <svg id="graph-canvas" width="100%" height="100%"></svg>
+        </div>
+        <!-- Toolbar: Main navigation and action buttons -->
+        <div id="toolbar">
+            <button class="tool-button" id="homeBtn" title="Back to My Maps"><span class="iconify" data-icon="solar:planet-3-bold-duotone"></span><span class="label">Worlds</span></button>
+            <button class="tool-button" id="saveBtn" title="Save Map"><span class="iconify" data-icon="solar:star-fall-bold-duotone"></span><span class="label">Keep</span></button>
+            <button class="tool-button" id="exportBtn" title="Export Map"><span class="iconify" data-icon="solar:share-circle-bold-duotone"></span><span class="label">Share</span></button>
+            <button class="tool-button" id="selectModeBtn" title="Select Tool"><span class="iconify" data-icon="solar:hand-stars-bold-duotone"></span><span class="label">Pick</span></button>
+            <button class="tool-button" id="addNodeBtn" title="Add Node"><span class="iconify" data-icon="solar:add-circle-bold-duotone"></span><span class="label">New</span></button>
+            <button class="tool-button" id="layoutBtn" title="Cycle Layout"><span class="iconify" data-icon="solar:magic-stick-2-bold-duotone"></span><span class="label">Magic</span></button>
+            <button class="tool-button" id="fitViewBtn" title="Fit View"><span class="iconify" data-icon="solar:maximize-square-3-bold-duotone"></span><span class="label">Fit</span></button>
+            <button class="tool-button" id="linkStyleBtn" title="Cycle Link Style"><span class="iconify" data-icon="solar:graph-bold-duotone"></span><span class="label">Connect</span></button>
+            <button class="tool-button" id="aiPanelBtn" title="Curiosity Coach"><span class="iconify" data-icon="solar:rocket-bold-duotone"></span><span class="label">Coach</span></button>
+
+            <button class="tool-button" id="settingsBtn" title="Settings"><span class="iconify" data-icon="solar:settings-bold-duotone"></span><span class="label">Setup</span></button>
+            <button class="tool-button" id="helpBtn" title="Help"><span class="iconify" data-icon="solar:chat-round-help-bold-duotone"></span><span class="label">Tips</span></button>
+        </div>
+
+        <!-- Side Panels -->
+        <div id="ai-panel" class="side-panel">
+            <div class="panel-drawer-handle"></div>
+            <div class="side-panel-header"><span>Map Strategy 🚀</span><span id="ai-panel-close" class="side-panel-close"><span class="iconify" data-icon="solar:close-circle-bold-duotone"></span></span></div>
+            
+            <!-- Workspace Tabs -->
+            <div id="workspace-tabs-container" style="display: flex; background: rgba(255, 255, 255, 0.5); border-bottom: 1px solid var(--border-color);">
+                <button class="workspace-tab active" data-tab="chat">Buddy</button>
+                <button class="workspace-tab" data-tab="sources">Sources</button>
+                <button class="workspace-tab" data-tab="questions">Outline</button>
+            </div>
+
+            <div id="research-progress-stepper">
+                <div class="step-indicator" data-step="1" title="Exploration"><span class="iconify" data-icon="solar:map-point-search-bold-duotone"></span></div>
+                <div class="step-indicator" data-step="2" title="Questioning"><span class="iconify" data-icon="solar:help-list-bold-duotone"></span></div>
+                <div class="step-indicator" data-step="3" title="Planning"><span class="iconify" data-icon="solar:notes-bold-duotone"></span></div>
+                <div class="step-indicator" data-step="4" title="Gathering"><span class="iconify" data-icon="solar:library-bold-duotone"></span></div>
+                <div class="step-indicator" data-step="5" title="Synthesis"><span class="iconify" data-icon="solar:magic-stick-3-bold-duotone"></span></div>
+                <div class="step-indicator" data-step="6" title="Review"><span class="iconify" data-icon="solar:verified-check-bold-duotone"></span></div>
+            </div>
+            <div class="side-panel-content">
+                <!-- Chat View -->
+                <div id="chat-view" class="view-container">
+                    <div id="ai-chat-history"></div>
+                    <div id="ai-thinking-indicator" class="hidden" style="padding: 0 24px 16px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--accent-primary); font-weight: 700;">
+                        <span class="iconify animate-spin" data-icon="solar:refresh-bold"></span>
+                        <span id="ai-thinking-text">Coach is thinking...</span>
+                    </div>
+                    <div class="ai-input-area">
+                        <button id="ai-more-options-btn" class="secondary-button" title="Get More Options" style="padding: 12px; width: 48px; height: 48px; border-radius: 14px;">
+                            <span class="iconify" data-icon="solar:magic-stick-3-bold-duotone"></span>
+                        </button>
+                        <input type="text" id="ai-chat-input" class="ai-input" placeholder="Ask or pick a choice...">
+                        <button id="ai-chat-send-btn" class="primary-button"><span class="iconify" data-icon="solar:plain-2-bold-duotone"></span></button>
+                    </div>
+                </div>
+
+                <!-- Sources View -->
+                <div id="sources-view" class="view-container hidden" style="padding: 24px; overflow-y: auto;">
+                    <div style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <h3 style="margin:0;">Bibliography</h3>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <button id="add-url-source-btn" class="secondary-button" style="padding: 10px; font-size: 13px; border-radius: 12px;">
+                                <span class="iconify" data-icon="solar:link-bold-duotone"></span> Add URL
+                            </button>
+                            <button id="upload-file-source-btn" class="secondary-button" style="padding: 10px; font-size: 13px; border-radius: 12px;">
+                                <span class="iconify" data-icon="solar:upload-bold-duotone"></span> Upload File
+                            </button>
+                        </div>
+                        <input type="file" id="source-file-input" class="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.txt">
+                    </div>
+                    <div id="sources-list" class="sources-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
+                </div>
+
+                <!-- Outline View -->
+                <div id="outline-view" class="view-container hidden" style="padding: 24px; overflow-y: auto;">
+                    <h3 style="margin-bottom: 20px;">Project Outline</h3>
+                    <div id="outline-tree" class="outline-tree"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="node-detail-panel" class="side-panel">
+            <div class="panel-drawer-handle"></div>
+            <div id="node-detail-header" class="side-panel-header"><span id="node-detail-title">Notecard Details</span><span id="node-detail-close" class="side-panel-close"><span class="iconify" data-icon="solar:close-circle-bold-duotone"></span></span></div>
+            <div id="node-detail-content" class="side-panel-content" style="overflow-y: auto;">
+                <div style="padding: 20px 24px 0;">
+                    <div class="form-group">
+                        <label for="notecard-source-select">Source</label>
+                        <select id="notecard-source-select" class="ai-input"></select>
+                    </div>
+                </div>
+                
+                <div class="notecard-sections" style="padding: 0 24px; flex-grow: 1; display: flex; flex-direction: column; gap: 16px;">
+                    <div class="notecard-section">
+                        <label style="display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 8px;">Quote</label>
+                        <div id="notecard-quote" class="editable-content" contenteditable="true" placeholder="Paste important quotes here..." style="min-height: 80px; border-radius: 12px;"></div>
+                    </div>
+                    <div class="notecard-section">
+                        <label style="display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 8px;">Paraphrase</label>
+                        <div id="notecard-paraphrase" class="editable-content" contenteditable="true" placeholder="Rewrite the idea in your own words..." style="min-height: 80px; border-radius: 12px;"></div>
+                    </div>
+                    <div class="notecard-section">
+                        <label style="display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 8px;">My Thoughts</label>
+                        <div id="notecard-thoughts" class="editable-content" contenteditable="true" placeholder="How does this connect to your research?" style="min-height: 80px; border-radius: 12px;"></div>
+                    </div>
+                </div>
+
+                <div style="padding: 24px; border-top: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.5);">
+                    <button id="generate-details-btn" class="primary-button" style="width: 100%;"><span class="iconify" data-icon="solar:magic-stick-3-bold-duotone"></span> Spark Curiosity ✨</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Popups and Context Menus -->
+    <div id="context-menu" class="popup-menu hidden">
+        <div class="context-menu-item" data-action="details"><span class="iconify" data-icon="solar:notes-bold-duotone"></span> View/Edit Notecard</div>
+        <div class="context-menu-item" data-action="connect-to"><span class="iconify" data-icon="solar:link-bold-duotone"></span> Connect to...</div>
+        <div class="context-menu-divider"></div>
+        <div class="context-menu-item" data-action="expand"><span class="iconify" data-icon="solar:magic-stick-3-bold-duotone"></span> Expand with AI...</div>
+        <div class="context-menu-item" data-action="rephrase"><span class="iconify" data-icon="solar:pen-new-square-bold-duotone"></span> Rephrase with AI...</div>
+        <div id="group-actions-menu">
+            <div class="context-menu-divider"></div>
+            <div class="context-menu-item" data-action="group"><span class="iconify" data-icon="solar:globus-bold-duotone"></span> Group Selected</div>
+            <div class="context-menu-item" data-action="ungroup"><span class="iconify" data-icon="solar:box-bold-duotone"></span> Ungroup Node</div>
+        </div>
+        <div class="context-menu-divider"></div>
+        <div class="context-menu-item" data-action="settings"><span class="iconify" data-icon="solar:palette-bold-duotone"></span> Appearance...</div>
+        <div class="context-menu-divider"></div>
+        <div class="context-menu-item danger" data-action="delete">
+            <span class="iconify" data-icon="solar:trash-bin-trash-bold-duotone"></span> Delete Node
+        </div>
+    </div>
+    <div id="canvas-context-menu" class="popup-menu hidden">
+        <div class="context-menu-item" data-action="add-node">Add Node Here</div>
+        <div class="context-menu-item" data-action="paste">Paste Selection</div>
+        <div class="context-menu-divider"></div>
+        <div class="context-menu-item" data-action="force-mindmap">Set Layout to Mind Map</div>
+        <div class="context-menu-item" data-action="force-flowchart">Set Layout to Flowchart</div>
+    </div>
+    <div id="link-context-menu" class="popup-menu hidden">
+        <div class="context-menu-item" data-action="edit-label">Edit Label</div>
+        <div class="context-menu-item" data-action="set-color">Set Color</div>
+        <div class="context-menu-item" data-action="toggle-dashed">Toggle Dashed</div>
+        <div class="context-menu-divider"></div>
+        <div class="context-menu-item" data-action="insert-node">Insert Node Here</div>
+        <div class="context-menu-divider"></div>
+        <div class="context-menu-item danger" data-action="delete">Delete Link</div>
+    </div>
+    <div id="node-settings-palette" class="popup-menu hidden">
+        <div class="palette-section" id="palette-colors"></div>
+        <div class="palette-section" id="palette-shapes"></div>
+    </div>
+
+    <!-- Modals -->
+    <div id="settings-modal" class="modal-overlay hidden">
+        <div class="modal-content" style="max-width: 700px; padding: 0; display: flex; flex-direction: column; max-height: 90dvh;">
+            <div class="modal-header" style="padding: 24px 32px; border-bottom: 1px solid var(--border-color);">
+                <h2 style="margin:0;">Settings</h2>
+                <button class="modal-close-btn icon-button">
+                    <span class="iconify" data-icon="solar:close-circle-bold-duotone"></span>
+                </button>
+            </div>
+            
+            <!-- Settings Tabs -->
+            <div class="settings-tabs" style="display: flex; background: rgba(0,0,0,0.02); border-bottom: 1px solid var(--border-color);">
+                <button class="settings-tab active" data-tab="keys">API Keys</button>
+                <button class="settings-tab" data-tab="models">AI Models</button>
+                <button class="settings-tab" data-tab="prompts">Coach Persona</button>
+            </div>
+
+            <div class="modal-body" style="padding: 32px; overflow-y: auto; flex-grow: 1;">
+                
+                <!-- Tab: Keys -->
+                <div id="tab-keys" class="settings-tab-panel">
+                    <h3>Gemini API Keys</h3>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Add multiple keys for automatic rotation and better performance.</p>
+                    
+                    <div id="gemini-keys-list" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px;">
+                        <!-- Key cards will be rendered here -->
+                    </div>
+
+                    <div class="ai-group" style="margin-top: 0; border-top: none; padding-top: 0;">
+                        <label for="new-gemini-key">Add New Gemini Key</label>
+                        <div style="display: flex; gap: 10px;">
+                            <input type="password" id="new-gemini-key" class="ai-input" placeholder="PASTE_KEY_HERE" style="flex-grow: 1;">
+                            <button id="add-key-btn" class="primary-button" style="padding: 10px 20px; border-radius: 12px;">Add</button>
+                        </div>
+                    </div>
+
+                    <div class="context-menu-divider" style="margin: 24px 0;"></div>
+                    
+                    <div class="form-group"><label for="hf-key">Hugging Face Token</label><input type="password" id="hf-key" class="ai-input"></div>
+                    <div class="form-group"><label for="newsapi-key">NewsAPI Key</label><input type="password" id="newsapi-key" class="ai-input"></div>
+
+                    <div class="context-menu-divider" style="margin: 24px 0;"></div>
+                    <div class="form-group" style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
+                        <input type="checkbox" id="debug-mode-toggle" style="width: 20px; height: 20px; margin: 0; cursor: pointer;">
+                        <label for="debug-mode-toggle" style="margin: 0; cursor: pointer; font-weight: 800; font-size: 14px;">Show Debug Messages (System Logs)</label>
+                    </div>
+                </div>
+
+                <!-- Tab: Models -->
+                <div id="tab-models" class="settings-tab-panel hidden">
+                    <h3>Model Selection</h3>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Choose which models power different parts of your Curiosity Coach.</p>
+                    <div class="form-group">
+                        <label for="tool-model-select">Tool Calling & Chat</label>
+                        <select id="tool-model-select" class="ai-input"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="content-model-select">Research & Summaries</label>
+                        <select id="content-model-select" class="ai-input"></select>
+                    </div>
+                </div>
+
+                <!-- Tab: Prompts -->
+                <div id="tab-prompts" class="settings-tab-panel hidden">
+                    <h3 style="margin-top:0;">Global System Template</h3>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">This wraps the specific phase prompts. Use <code>{{PHASE_PROMPT}}</code> as a placeholder.</p>
+                    <div class="form-group"><textarea id="prompt-global" class="ai-input" rows="6"></textarea></div>
+
+                    <div class="context-menu-divider" style="margin: 24px 0;"></div>
+
+                    <h3>Research Phase Prompts</h3>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Customize the instructions for each of the 6 research phases.</p>
+                    <div id="custom-prompts-container" style="display: flex; flex-direction: column; gap: 16px;">
+                        <div class="form-group"><label>Step 1: Exploration</label><textarea id="prompt-step-1" class="ai-input" rows="3"></textarea></div>
+                        <div class="form-group"><label>Step 2: Questioning</label><textarea id="prompt-step-2" class="ai-input" rows="3"></textarea></div>
+                        <div class="form-group"><label>Step 3: Planning</label><textarea id="prompt-step-3" class="ai-input" rows="3"></textarea></div>
+                        <div class="form-group"><label>Step 4: Gathering</label><textarea id="prompt-step-4" class="ai-input" rows="3"></textarea></div>
+                        <div class="form-group"><label>Step 5: Synthesis</label><textarea id="prompt-step-5" class="ai-input" rows="3"></textarea></div>
+                        <div class="form-group"><label>Step 6: Review</label><textarea id="prompt-step-6" class="ai-input" rows="3"></textarea></div>
+                    </div>
+
+                    <div class="context-menu-divider" style="margin: 24px 0;"></div>
+
+                    <h3>Specialized Task Prompts</h3>
+                    <div class="form-group">
+                        <label>Research Synthesis (Notecard Generation)</label>
+                        <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;">Used when generating details for a node. Use <code>{{TOPIC}}</code> and <code>{{CONTEXT}}</code>.</p>
+                        <textarea id="prompt-research" class="ai-input" rows="4"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Brainstorming Expansion</label>
+                        <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;">Used to suggest sub-topics. Use <code>{{NODE}}</code> and <code>{{INSTRUCTION}}</code>.</p>
+                        <textarea id="prompt-brainstorm" class="ai-input" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Map Generation (Mind Map)</label>
+                        <textarea id="prompt-map-mindmap" class="ai-input" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Map Generation (Flowchart)</label>
+                        <textarea id="prompt-map-flowchart" class="ai-input" rows="4"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer" style="padding: 20px 32px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end;">
+                <button id="save-settings-btn" class="primary-button" style="width: 100%;">Save and Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generic Modal for Prompts, Confirmations, and Alerts -->
+    <div id="generic-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Attention</h3>
+                <button class="icon-button" onclick="document.getElementById('generic-modal').classList.add('hidden')">
+                    <span class="iconify" data-icon="solar:close-circle-bold-duotone"></span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p id="modal-message"></p>
+                <div id="modal-prompt-container" class="hidden" style="margin-top: 20px;">
+                    <input type="text" id="modal-input" class="ai-input" placeholder="Enter text here...">
+                </div>
+            </div>
+            <div class="modal-footer" style="padding: 24px 32px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 12px;">
+                <button id="modal-cancel-btn" class="secondary-button" style="padding: 10px 20px; font-size: 14px;">Cancel</button>
+                <button id="modal-confirm-btn" class="primary-button" style="padding: 10px 24px; font-size: 14px;">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Source Preview Modal -->
+    <div id="source-preview-modal" class="modal-overlay hidden">
+        <div class="modal-content" style="max-width: 90vw; width: 1200px; height: 90dvh; padding: 0; display: flex; flex-direction: column;">
+            <div class="modal-header" style="padding: 16px 24px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <h3 id="preview-title" style="margin:0; font-size: 16px; max-width: 400px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Source Preview</h3>
+                    <button id="preview-add-source-btn" class="primary-button" style="padding: 8px 16px; font-size: 13px; border-radius: 10px;">
+                        <span class="iconify" data-icon="solar:add-circle-bold-duotone"></span> Add to Bibliography
+                    </button>
+                </div>
+                <button class="icon-button" onclick="document.getElementById('source-preview-modal').classList.add('hidden'); document.getElementById('preview-iframe').src='about:blank';">
+                    <span class="iconify" data-icon="solar:close-circle-bold-duotone"></span>
+                </button>
+            </div>
+            <div class="modal-body" style="flex-grow: 1; padding: 0; background: #fff; position: relative;">
+                <iframe id="preview-iframe" style="width: 100%; height: 100%; border: none;" src="about:blank"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- Utility Elements -->
+    <div id="toast"></div>
+    <div id="text-measurer" style="position:absolute; visibility:hidden; height:auto; width:auto; white-space:pre-wrap; font-size:14px; font-weight:600; line-height:1.3; padding: 8px; text-align:center;"></div>
+    
+    <!-- Application Scripts -->
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
